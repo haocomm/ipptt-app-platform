@@ -1,0 +1,55 @@
+# ===========================================
+# IPPTT App Platform - Docker Ignore
+# ===========================================
+# Reduces Docker build context size.
+# PWA-critical files (public/, .next/) are NOT excluded.
+# ===========================================
+
+# Version control
+.git
+.gitignore
+
+# Documentation & planning
+*.md
+docs/
+.planning/
+.psi/
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Environment files (secrets)
+.env
+.env.*
+!.env.example
+
+# Dependencies (installed in Docker via pnpm install)
+node_modules/
+
+# Build artifacts (rebuilt in Docker)
+dist/
+.next/
+out/
+
+# Test & coverage
+coverage/
+*.test.ts
+*.test.tsx
+__tests__/
+
+# Claude / AI
+CLAUDE.md
+.claude/
+.agents/
+
+# Misc
+*.log
+npm-debug.log*
+pnpm-debug.log*

@@ -1,0 +1,236 @@
+# ==============================================
+# IPPTT App Platform - Production Deployment
+# Uses nginx-proxy + acme-companion for auto SSL
+# Domain: app.ipptt.com
+# ==============================================
+# Usage:
+#   docker compose -f docker-compose.prod.yml up -d
+#   docker compose -f docker-compose.prod.yml logs -f
+
+services:
+  # --- Nginx Reverse Proxy (auto-discovers containers) ---
+  nginx-proxy:
+    image: nginxproxy/nginx-proxy:alpine
+    container_name: ipptt-nginx-proxy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/tmp/docker.sock:ro
+      - nginx-certs:/etc/nginx/certs:ro
+      - nginx-vhost:/etc/nginx/vhost.d
+      - nginx-html:/usr/share/nginx/html
+      - ./src/infrastructure/nginx/custom-proxy.conf:/etc/nginx/conf.d/custom-proxy.conf:ro
+      - ./src/infrastructure/nginx/vhost.d/app.ipptt.com:/etc/nginx/vhost.d/app.ipptt.com:ro
+    environment:
+      - DEFAULT_HOST=app.ipptt.com
+      - TRUST_DOWNSTREAM_PROXY=false
+    networks:
+      - ipptt-network
+    restart: always
+
+  # --- Let's Encrypt SSL (auto-renew) ---
+  acme-companion:
+    image: nginxproxy/acme-companion
+    container_name: ipptt-acme
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - nginx-certs:/etc/nginx/certs:rw
+      - nginx-vhost:/etc/nginx/vhost.d
+      - nginx-html:/usr/share/nginx/html
+      - acme-data:/etc/acme.sh
+    environment:
+      - NGINX_PROXY_CONTAINER=ipptt-nginx-proxy
+      - DEFAULT_EMAIL=admin@ipptt.com
+    depends_on:
+      - nginx-proxy
+    networks:
+      - ipptt-network
+    restart: always
+
+  # --- Application (Next.js + Express) ---
+  app:
+    image: ${APP_IMAGE:-ghcr.io/watcharap0ng/ipptt-app-platform:latest}
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=${NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN}
+        - NEXT_PUBLIC_MUMBLE_WEB_URL=/mumble-web/
+    container_name: ipptt-app
+    expose:
+      - "3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - CLIENT_URL=https://app.ipptt.com
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET must be set in .env}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET must be set in .env}
+      - MONGODB_URI=mongodb://ipptt:ipptt_secure_2026@mongodb:27017/ipptt?authSource=admin
+      - MUMBLE_API_URL=http://murmur-rest:8080
+      - TRACCAR_API_URL=http://traccar:8082/api
+      - MQTT_BROKER_URL=mqtt://mosquitto:1883
+      # Docker network used for ai-bot + mumsi child containers (must match external network name below)
+      - DOCKER_NETWORK=${DOCKER_NETWORK:-ipptt-network}
+      # nginx-proxy auto-discovery
+      - VIRTUAL_HOST=app.ipptt.com
+      - VIRTUAL_PORT=3000
+      - LETSENCRYPT_HOST=app.ipptt.com
+      - LETSENCRYPT_EMAIL=admin@ipptt.com
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data/mumsi:/data/mumsi
+      - mqtt-passwords:/data/mqtt-passwords
+    env_file:
+      - .env
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      mumble:
+        condition: service_started
+      murmur-rest:
+        condition: service_started
+      mosquitto:
+        condition: service_started
+      traccar:
+        condition: service_started
+    networks:
+      - ipptt-network
+    restart: always
+
+  # --- Mumble Web Client ---
+  mumble-web:
+    image: rankenstein/mumble-web:latest
+    container_name: ipptt-mumble-web
+    expose:
+      - "8080"
+    environment:
+      - MUMBLE_SERVER=mumble:64738
+      - VIRTUAL_HOST=app.ipptt.com
+      - VIRTUAL_PORT=8080
+      - VIRTUAL_PATH=/mumble-web/
+      - VIRTUAL_DEST=/
+    depends_on:
+      - mumble
+    networks:
+      - ipptt-network
+    restart: always
+
+  # --- MongoDB ---
+  mongodb:
+    image: mongo:7
+    container_name: ipptt-mongodb
+    expose:
+      - "27017"
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=ipptt
+      - MONGO_INITDB_ROOT_PASSWORD=ipptt_secure_2026
+      - MONGO_INITDB_DATABASE=ipptt
+    volumes:
+      - mongodb-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "-u", "ipptt", "-p", "ipptt_secure_2026", "--authenticationDatabase", "admin", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ipptt-network
+    restart: always
+
+  # --- Mumble Voice Server ---
+  mumble:
+    image: mumblevoip/mumble-server:latest
+    container_name: ipptt-mumble
+    ports:
+      - "64738-64748:64738-64748"
+      - "64738-64748:64738-64748/udp"
+    environment:
+      - MUMBLE_CONFIG_ice="tcp -h 0.0.0.0 -p 6502"
+      - MUMBLE_CONFIG_icesecretread=ipptt
+      - MUMBLE_CONFIG_icesecretwrite=ipptt
+      - MUMBLE_CONFIG_welcometext=<br />Welcome to the IPPTT Voice Server.<br />Managed by IPPTT Dashboard.<br />
+      - MUMBLE_CONFIG_bandwidth=72000
+      - MUMBLE_CONFIG_users=100
+      - MUMBLE_CONFIG_allowhtml=true
+      - MUMBLE_CONFIG_registerName=IPPTT Server
+      - MUMBLE_CONFIG_autobanAttempts=0
+    volumes:
+      - mumble-data:/data
+    networks:
+      - ipptt-network
+    restart: always
+
+  # --- Murmur REST API (ICE-to-REST bridge) ---
+  murmur-rest:
+    build:
+      context: ./src/infrastructure/murmur-rest
+    container_name: ipptt-murmur-rest
+    expose:
+      - "8080"
+    environment:
+      - MURMUR_ICE_HOST=mumble
+      - MURMUR_ICE_PORT=6502
+      - ICE_SECRET=ipptt
+    depends_on:
+      - mumble
+    networks:
+      - ipptt-network
+    restart: always
+
+  # --- Traccar GPS Tracking ---
+  traccar:
+    image: traccar/traccar:latest
+    container_name: ipptt-traccar
+    ports:
+      - "5055:5055"
+    expose:
+      - "8082"
+    volumes:
+      - ./src/infrastructure/traccar/traccar.xml:/opt/traccar/conf/traccar.xml:ro
+      - traccar-data:/opt/traccar/data
+    networks:
+      - ipptt-network
+    restart: always
+
+  # --- Mosquitto MQTT Broker ---
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: ipptt-mosquitto
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    entrypoint: /mosquitto/config/init-passwords.sh
+    volumes:
+      - ./src/infrastructure/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./src/infrastructure/mosquitto/init-passwords.sh:/mosquitto/config/init-passwords.sh:ro
+      - ./src/infrastructure/mosquitto/password.txt:/mosquitto/config/seed-password.txt:ro
+      - mqtt-passwords:/mosquitto/config/passwords
+      - mosquitto-data:/mosquitto/data
+      - mosquitto-logs:/mosquitto/log
+    networks:
+      - ipptt-network
+    restart: always
+
+  # --- AI Bot (build-only, containers managed dynamically by backend) ---
+  ai-bot:
+    build:
+      context: ./src/infrastructure/ai-bot
+    image: ipptt-ai-bot:latest
+    profiles:
+      - build
+
+volumes:
+  mongodb-data:
+  mumble-data:
+  traccar-data:
+  mosquitto-data:
+  mosquitto-logs:
+  mqtt-passwords:
+  nginx-certs:
+  nginx-vhost:
+  nginx-html:
+  acme-data:
+
+networks:
+  ipptt-network:
+    driver: bridge

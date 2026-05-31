@@ -1,0 +1,42 @@
+# Development overrides - use with:
+# docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+
+services:
+  # In dev, we run the app locally (not in Docker)
+  # Only start infrastructure services
+  app:
+    profiles:
+      - production
+
+  nginx:
+    profiles:
+      - production
+
+  # MongoDB with exposed port for local dev (localhost only)
+  mongodb:
+    ports:
+      - "127.0.0.1:27017:27017"
+
+  # Mumble with debug logging
+  mumble:
+    ports:
+      - "64738:64738"
+      - "64738:64738/udp"
+      - "6502:6502"
+
+  # Traccar with exposed ports
+  traccar:
+    ports:
+      - "8082:8082"
+      - "5055:5055"
+
+  # Mosquitto with WebSocket for browser dev tools
+  mosquitto:
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+
+  # Mumble web with direct access
+  mumble-web:
+    ports:
+      - "64737:64737"

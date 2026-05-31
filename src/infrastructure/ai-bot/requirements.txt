@@ -1,0 +1,5 @@
+pymumble
+google-genai>=1.0.0
+SpeechRecognition>=3.10.0
+pydub>=0.25.0
+gTTS>=2.5.0

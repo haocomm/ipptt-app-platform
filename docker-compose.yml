@@ -1,0 +1,178 @@
+services:
+  # --- Nginx Reverse Proxy ---
+  nginx:
+    image: nginx:alpine
+    container_name: ipptt-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./src/infrastructure/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./src/infrastructure/nginx/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - app
+      - mumble-web
+    networks:
+      - ipptt-network
+    restart: unless-stopped
+
+  # --- Application (Next.js + Express) ---
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=${NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN}
+        - NEXT_PUBLIC_MUMBLE_WEB_URL=${NEXT_PUBLIC_MUMBLE_WEB_URL:-/mumble-web/}
+    container_name: ipptt-app
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - MONGODB_URI=mongodb://ipptt:ipptt_secure_2026@mongodb:27017/ipptt?authSource=admin
+      - MUMBLE_API_URL=http://murmur-rest:8080
+      - TRACCAR_API_URL=http://traccar:8082/api
+      - MQTT_BROKER_URL=mqtt://mosquitto:1883
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data/mumsi:/data/mumsi
+      - mqtt-passwords:/data/mqtt-passwords
+    env_file:
+      - .env
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      mumble:
+        condition: service_started
+      murmur-rest:
+        condition: service_started
+      mosquitto:
+        condition: service_started
+      traccar:
+        condition: service_started
+    networks:
+      - ipptt-network
+    restart: unless-stopped
+
+  # --- MongoDB ---
+  mongodb:
+    image: mongo:7
+    container_name: ipptt-mongodb
+    ports:
+      - "127.0.0.1:27017:27017"
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=ipptt
+      - MONGO_INITDB_ROOT_PASSWORD=ipptt_secure_2026
+      - MONGO_INITDB_DATABASE=ipptt
+    volumes:
+      - mongodb-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "-u", "ipptt", "-p", "ipptt_secure_2026", "--authenticationDatabase", "admin", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ipptt-network
+    restart: unless-stopped
+
+  # --- Mumble Voice Server ---
+  mumble:
+    image: mumblevoip/mumble-server:latest
+    container_name: ipptt-mumble
+    ports:
+      - "64738-64748:64738-64748"
+      - "64738-64748:64738-64748/udp"
+    environment:
+      - MUMBLE_CONFIG_ice="tcp -h 0.0.0.0 -p 6502"
+      - MUMBLE_CONFIG_icesecretread=ipptt
+      - MUMBLE_CONFIG_icesecretwrite=ipptt
+      - MUMBLE_CONFIG_welcometext=<br />Welcome to the IPPTT Voice Server.<br />Managed by IPPTT Dashboard.<br />
+      - MUMBLE_CONFIG_bandwidth=72000
+      - MUMBLE_CONFIG_users=100
+      - MUMBLE_CONFIG_allowhtml=true
+      - MUMBLE_CONFIG_registerName=IPPTT Server
+      - MUMBLE_CONFIG_autobanAttempts=10
+      - MUMBLE_CONFIG_autobanTimeframe=120
+      - MUMBLE_CONFIG_autobanTime=300
+    volumes:
+      - mumble-data:/data
+    networks:
+      - ipptt-network
+    restart: unless-stopped
+
+  # --- Murmur REST API (ICE-to-REST bridge) ---
+  murmur-rest:
+    build:
+      context: ./src/infrastructure/murmur-rest
+    container_name: ipptt-murmur-rest
+    ports:
+      - "8081:8080"
+    environment:
+      - MURMUR_ICE_HOST=mumble
+      - MURMUR_ICE_PORT=6502
+      - ICE_SECRET=ipptt
+    depends_on:
+      - mumble
+    networks:
+      - ipptt-network
+    restart: unless-stopped
+
+  # --- Traccar GPS Tracking ---
+  traccar:
+    image: traccar/traccar:latest
+    container_name: ipptt-traccar
+    ports:
+      - "8082:8082"
+      - "5055:5055"
+    volumes:
+      - ./src/infrastructure/traccar/traccar.xml:/opt/traccar/conf/traccar.xml:ro
+      - traccar-data:/opt/traccar/data
+    networks:
+      - ipptt-network
+    restart: unless-stopped
+
+  # --- Mosquitto MQTT Broker ---
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: ipptt-mosquitto
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    entrypoint: /mosquitto/config/init-passwords.sh
+    volumes:
+      - ./src/infrastructure/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./src/infrastructure/mosquitto/init-passwords.sh:/mosquitto/config/init-passwords.sh:ro
+      - ./src/infrastructure/mosquitto/password.txt:/mosquitto/config/seed-password.txt:ro
+      - mqtt-passwords:/mosquitto/config/passwords
+      - mosquitto-data:/mosquitto/data
+      - mosquitto-logs:/mosquitto/log
+    networks:
+      - ipptt-network
+    restart: unless-stopped
+
+  # --- Mumble Web Client ---
+  mumble-web:
+    image: rankenstein/mumble-web:latest
+    container_name: ipptt-mumble-web
+    ports:
+      - "64737:8080"
+    environment:
+      - MUMBLE_SERVER=mumble:64738
+    depends_on:
+      - mumble
+    networks:
+      - ipptt-network
+    restart: unless-stopped
+
+volumes:
+  mongodb-data:
+  mumble-data:
+  traccar-data:
+  mosquitto-data:
+  mosquitto-logs:
+  mqtt-passwords:
+
+networks:
+  ipptt-network:
+    driver: bridge

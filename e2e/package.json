@@ -1,0 +1,17 @@
+{
+  "name": "e2e",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:ui": "playwright test --ui",
+    "report": "playwright show-report",
+    "seed": "tsx seed.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "mongoose": "^8.9.0",
+    "tsx": "^4.19.0"
+  }
+}

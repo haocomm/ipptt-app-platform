@@ -1,0 +1,35 @@
+<?xml version='1.0' encoding='UTF-8'?>
+
+<!DOCTYPE properties SYSTEM 'http://java.sun.com/dtd/properties.dtd'>
+<properties>
+
+    <!-- Database -->
+    <entry key="database.driver">org.h2.Driver</entry>
+    <entry key="database.url">jdbc:h2:/opt/traccar/data/database</entry>
+    <entry key="database.user">sa</entry>
+    <entry key="database.password"></entry>
+
+    <!-- Web Server -->
+    <entry key="web.enable">true</entry>
+    <entry key="web.port">8082</entry>
+    <entry key="web.path">./web</entry>
+
+    <!-- API -->
+    <entry key="api.enable">true</entry>
+
+    <!-- WebSocket for real-time updates -->
+    <entry key="web.origin">*</entry>
+
+    <!-- OsmAnd Protocol (for GPS device input from Talkkonnect/RPi) -->
+    <entry key="osmand.port">5055</entry>
+
+    <!-- Geocoder (optional) -->
+    <!-- <entry key="geocoder.enable">true</entry> -->
+    <!-- <entry key="geocoder.type">nominatim</entry> -->
+
+    <!-- Logging -->
+    <entry key="logger.enable">true</entry>
+    <entry key="logger.level">info</entry>
+    <entry key="logger.file">/opt/traccar/logs/tracker-server.log</entry>
+
+</properties>

@@ -1,0 +1,161 @@
+# OS
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Icon?
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*.swn
+*~
+
+# Environment
+.env
+.env.local
+.env.*.local
+.env.slack
+.env.email
+.env.integrations
+.env.mcp
+
+# Logs
+*.log
+/logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+develop-eggs/
+downloads/
+eggs/
+.eggs/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+venv/
+env/
+ENV/
+
+# User Project Directory
+# The 'project/' directory contains all user work
+# Each subdirectory can be its own git repository
+# Comment out the line below if you want to track project/ in this repo
+project/
+
+# Git worktrees
+# Active feature branches are worked on here
+worktrees/
+
+# Orchestration state
+.orchestration/
+*.state
+.feature-tracking/
+
+# Project-specific files (generated during setup)
+PROJECT_STATUS.md
+TEST_REPORT.md
+PROJECT_STATUS_REPORT.md
+
+# Local Claude settings
+.claude/settings.local.json
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+.cache/
+
+# Database
+*.sqlite
+*.sqlite3
+*.db
+
+# Coverage reports
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+*.cover
+
+# Documentation builds
+docs/_build/
+site/
+
+# Backup files
+*.backup
+*.old
+
+# macOS
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Linux
+.directory
+.Trash-*
+
+# === IPPTT App Platform ===
+
+# Node.js
+node_modules/
+dist/
+.next/
+
+# Runtime data
+data/
+
+# SSL certificates (generated)
+src/infrastructure/nginx/ssl/*.pem
+
+# Docker volumes
+mongodb-data/
+mumble-data/
+traccar-data/
+
+# Frontend build
+src/frontend/.next/
+src/frontend/out/
+src/frontend/next-env.d.ts
+src/frontend/tsconfig.tsbuildinfo
+
+# Backend build
+src/backend/dist/
+
+# Coverage
+coverage/
+# E2E test artifacts
+e2e/.auth/
+e2e/test-results/
+e2e/playwright-report/
+e2e/blob-report/
+
+# Serwist / Service Worker generated files
+src/frontend/public/sw.js
+src/frontend/public/sw.js.map
+src/frontend/public/sw.js.LICENSE.txt
+src/frontend/public/workbox-*.js
+src/frontend/public/workbox-*.js.map
+src/frontend/public/swe-worker-*.js
