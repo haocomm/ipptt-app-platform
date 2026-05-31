@@ -5,7 +5,7 @@
 
 # --- Stage 1: Install dependencies ---
 FROM node:20-alpine AS deps
-RUN corepack enable && corepack prepare pnpm@latest --activate
+RUN corepack enable && corepack prepare pnpm@9 --activate
 WORKDIR /app
 
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml* ./
@@ -17,7 +17,7 @@ RUN pnpm install --frozen-lockfile || pnpm install
 
 # --- Stage 2: Build frontend ---
 FROM node:20-alpine AS frontend-build
-RUN corepack enable && corepack prepare pnpm@latest --activate
+RUN corepack enable && corepack prepare pnpm@9 --activate
 WORKDIR /app
 
 ARG NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN
@@ -36,7 +36,7 @@ RUN cd src/frontend && npx next build
 
 # --- Stage 3: Build backend ---
 FROM node:20-alpine AS backend-build
-RUN corepack enable && corepack prepare pnpm@latest --activate
+RUN corepack enable && corepack prepare pnpm@9 --activate
 WORKDIR /app
 
 COPY --from=deps /app/node_modules ./node_modules
@@ -53,7 +53,7 @@ RUN cd src/backend && npx tsc
 # SW precache manifest lives in .next/ alongside Next.js build output
 # nginx must serve sw.js with Content-Type: application/javascript (no .js cache override)
 FROM node:20-alpine AS runtime
-RUN corepack enable && corepack prepare pnpm@latest --activate
+RUN corepack enable && corepack prepare pnpm@9 --activate
 WORKDIR /app
 
 ENV NODE_ENV=production
