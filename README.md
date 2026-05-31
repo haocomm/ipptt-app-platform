@@ -2,24 +2,37 @@
 
 Web Management Dashboard for **Mumble Voice Servers**, **Traccar GPS Tracking**, **Talkkonnect Devices**, **SIP Gateways**, and **CCTV Cameras**.
 
+![IPPTT APP PLATFORM](/docs/IPPTT_APP_PLATFORM.png)
+
+# Facebook Reel
+
+[▶ Watch Facebook Reel](https://www.facebook.com/reel/1727500751715753)
+
+
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                        Nginx (Port 80/443)                      │
-│                     Reverse Proxy + SSL                         │
-└──────────┬──────────────────────────────────┬───────────────────┘
-           │                                  │
-    ┌──────▼──────┐                   ┌───────▼──────┐
-    │  App (3000) │                   │ Mumble-Web   │
-    │ Express API │                   │   (64737)    │
-    │  + Next.js  │                   └──────────────┘
-    └──┬───┬───┬──┘
-       │   │   │
-  ┌────▼┐ ┌▼────┐ ┌▼──────────┐  ┌───────────┐  ┌──────────┐
-  │Mongo│ │MQTT │ │Murmur-REST│  │  Traccar   │  │  Mumble  │
-  │ DB  │ │Mosq.│ │ ICE Bridge│  │   GPS      │  │  Server  │
-  └─────┘ └─────┘ └───────────┘  └───────────┘  └──────────┘
+                         Internet
+                            |
+                   [nginx-proxy :80/443]
+                   (Let's Encrypt SSL)
+                            |
+                +-----------+-----------+
+                |                       |
+         [Next.js Frontend]     [Express Backend]
+          (port 3000)            (port 3000)
+                |                       |
+                +---+---+---+---+---+---+
+                    |   |   |   |   |
+               [MongoDB] | [MQTT] | [Docker API]
+                :27017    | :1883  |
+                          | :9001  |
+                     [Mumble]  [Traccar]
+                      :64738    :8082
+                      :64748    :5055
+
+   [Murmur REST]   [mumble-web]   [AI Bots]   [MUMSI Gateways]
+     :8080           :8080         (dynamic)    (dynamic)
 ```
 
 ## Features
@@ -84,78 +97,54 @@ Web Management Dashboard for **Mumble Voice Servers**, **Traccar GPS Tracking**,
 
 ## Tech Stack
 
-| Layer | Technology |
-|-------|-----------|
-| Frontend | Next.js 14, React, Material UI (MUI), Mapbox GL, hls.js |
-| Backend | Express.js, TypeScript, Socket.IO |
-| Database | MongoDB 7 (Mongoose) |
-| Voice | Mumble Server, murmur-rest (ICE bridge) |
-| GPS | Traccar |
-| Messaging | Mosquitto MQTT |
-| SIP | mumsi (Docker-managed containers) |
-| Notifications | Telegram Bot, Web Push (VAPID) |
-| Auth | Passport.js (Google, Azure AD, LINE OAuth) |
-| Infra | Docker Compose, Nginx, pnpm workspaces |
+### Backend (Express + TypeScript)
+
+| Package | Purpose |
+|---------|---------|
+| express ^4.21 | HTTP server / REST API |
+| mongoose ^8.8 | MongoDB ODM |
+| socket.io ^4.8 | WebSocket real-time events |
+| passport ^0.7 | OAuth2 authentication framework |
+| jsonwebtoken ^9.0 | JWT token management |
+| zod ^3.23 | Request validation schemas |
+| winston ^3.15 | Structured logging |
+| helmet ^8.0 | Security headers |
+| express-rate-limit ^7.4 | Rate limiting |
+| mqtt ^5.10 | MQTT broker client |
+| dockerode ^4.0 | Docker API client |
+| ws ^8.18 | Raw WebSocket (Traccar) |
+
+### Frontend (Next.js 14 + React 18)
+
+| Package | Purpose |
+|---------|---------|
+| next ^14.2 | React framework (App Router) |
+| react ^18.3 | UI library |
+| @mui/material ^6.1 | Material UI component library |
+| mapbox-gl ^3.7 | Map rendering |
+| recharts ^2.13 | Charts and graphs |
+| hls.js ^1.6 | HLS video streaming |
+| socket.io-client ^4.8 | WebSocket client |
+| @serwist/next ^9.5 | Service Worker / PWA |
+
+### Infrastructure
+
+| Component | Technology |
+|-----------|-----------|
+| Runtime | Node.js >= 20, pnpm >= 9 |
+| Database | MongoDB 7 |
+| Reverse Proxy | nginx-proxy + Let's Encrypt (production), nginx:alpine (dev) |
+| Container | Docker + Docker Compose |
+| CI/CD | GitHub Actions (lint, typecheck, test) |
+| Base Image | node:20-alpine |
+
+---
 
 ## Quick Start
 
-### Prerequisites
-- Docker & Docker Compose
-- Node.js 20+ and pnpm (for development)
-
-### 1. Clone and Configure
-
-```bash
-git clone https://github.com/watcharap0ng/IPPTT-APP-PLATFORM.git
-cd IPPTT-APP-PLATFORM
-cp .env.example .env
-```
-
-Edit `.env` with your values:
-
-```env
-# Required
-JWT_SECRET=your-random-secret-here
-JWT_REFRESH_SECRET=another-random-secret
-
-# OAuth (at least one provider)
-LINE_CHANNEL_ID=your-line-channel-id
-LINE_CHANNEL_SECRET=your-line-channel-secret
-
-# Mapbox (for maps)
-NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN=your-mapbox-token
-
-# MQTT
-MQTT_USERNAME=ipptt
-MQTT_PASSWORD=your-mqtt-password
-
-# Traccar
-TRACCAR_API_TOKEN=your-traccar-token
-```
-
-### 2. Start All Services
-
-```bash
-docker compose up -d --build
-```
-
-This starts:
-| Service | Port | Description |
-|---------|------|-------------|
-| App | 3000 | Dashboard (Express + Next.js) |
-| MongoDB | 27017 | Database (localhost only) |
-| Mumble | 64738 | Voice server |
-| Murmur-REST | 8081 | ICE-to-REST bridge |
-| Traccar | 8082 | GPS tracking server |
-| Mosquitto | 1883 / 9001 | MQTT broker |
-| Mumble-Web | 64737 | Web voice client |
-| Nginx | 80 / 443 | Reverse proxy |
-
-### 3. Access Dashboard
-
-Open http://localhost:3000 and login with your configured OAuth provider.
-
-The first user to login is automatically assigned the **admin** role.
+1. [SYSTEM OVERVIEW](docs/SYSTEM_OVERVIEW.md)
+2. [INSTALLATION](docs/INSTALLATION.md)
+3. [USER GUIDE](docs/USER_GUIDE.md)
 
 ## Project Structure
 
@@ -421,6 +410,10 @@ curl -X POST http://localhost:3000/api/cctvs/import \
 | `VAPID_PRIVATE_KEY` | Push | Web Push VAPID private key |
 | `VAPID_SUBJECT` | Push | Web Push contact (mailto: or https:) |
 | `DOCKER_NETWORK` | AI Bots | Docker network for AI bot containers |
+
+## Donate BTC
+
+BTC Address: bc1q4l04mx67pf9amqcaquxeqh9p7hfh73ed0xts6e
 
 ## License
 

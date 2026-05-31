@@ -55,7 +55,7 @@
 ### Step 1: Clone the Repository
 
 ```bash
-git clone https://github.com/watcharap0ng/IPPTT-APP-PLATFORM.git
+git clone https://github.com/haocomm/ipptt-app-platform.git
 cd IPPTT-APP-PLATFORM
 ```
 
@@ -208,7 +208,7 @@ systemctl enable docker && systemctl start docker
 ### Step 2: Clone and Configure
 
 ```bash
-git clone https://github.com/watcharap0ng/IPPTT-APP-PLATFORM.git
+git clone https://github.com/haocomm/ipptt-app-platform.git
 cd IPPTT-APP-PLATFORM
 cp .env.example .env
 nano .env  # Fill in all required variables
