@@ -1,4 +1,8 @@
-# IPPTT App Platform
+# IPPTT APP PLATFORM
+
+# VOICE COMMUNICATION SYSTEM
+
+![VOICE COMMUNICATION SYSTEM](/docs/VOICE_COMMUNICATION_SYSTEM.png)
 
 Web Management Dashboard for **Mumble Voice Servers**, **Traccar GPS Tracking**, **Talkkonnect Devices**, **SIP Gateways**, and **CCTV Cameras**.
 
