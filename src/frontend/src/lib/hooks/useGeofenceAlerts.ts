@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { connectSocket, getSocket } from '../socket';
+import api from '../api';
 
 export interface GeofenceAlertInterface {
   _id: string;
@@ -37,6 +38,7 @@ export function useGeofenceAlerts(): UseGeofenceAlertsReturn {
   const cooldownMap = useRef<Map<string, number>>(new Map());
   const mountedRef = useRef(true);
   const knownEventIds = useRef<Set<number>>(new Set());
+  const latestEventTime = useRef<string | null>(null);
 
   const dismissToast = useCallback(() => {
     setLatestToast(null);
@@ -91,6 +93,10 @@ export function useGeofenceAlerts(): UseGeofenceAlertsReturn {
       if (knownEventIds.current.has(payload.traccarEventId)) return;
       knownEventIds.current.add(payload.traccarEventId);
 
+      if (payload.eventTime && (!latestEventTime.current || payload.eventTime > latestEventTime.current)) {
+        latestEventTime.current = payload.eventTime;
+      }
+
       setAlerts((prev) => [payload, ...prev]);
 
       if (checkCooldown(payload)) {
@@ -98,9 +104,38 @@ export function useGeofenceAlerts(): UseGeofenceAlertsReturn {
       }
     };
 
+    const onReconnect = async () => {
+      if (!mountedRef.current || !latestEventTime.current) return;
+
+      try {
+        const res = await api.get('/geofences/alerts', {
+          params: { since: latestEventTime.current },
+        });
+        if (!mountedRef.current) return;
+
+        const missed: GeofenceAlertInterface[] = res.data?.data ?? [];
+        if (missed.length === 0) return;
+
+        const newAlerts = missed.filter((a) => !knownEventIds.current.has(a.traccarEventId));
+        for (const a of newAlerts) {
+          knownEventIds.current.add(a.traccarEventId);
+          if (a.eventTime && (!latestEventTime.current || a.eventTime > latestEventTime.current)) {
+            latestEventTime.current = a.eventTime;
+          }
+        }
+
+        if (newAlerts.length > 0) {
+          setAlerts((prev) => [...newAlerts, ...prev]);
+        }
+      } catch {
+        // Silently ignore catch-up failures
+      }
+    };
+
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('geofence:alert', onGeofenceAlert);
+    socket.io.on('reconnect', onReconnect);
 
     if (socket.connected) {
       onConnect();
@@ -113,6 +148,7 @@ export function useGeofenceAlerts(): UseGeofenceAlertsReturn {
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('geofence:alert', onGeofenceAlert);
+      socket.io.off('reconnect', onReconnect);
       socket.emit('leave', 'alerts');
     };
   }, [checkCooldown]);
